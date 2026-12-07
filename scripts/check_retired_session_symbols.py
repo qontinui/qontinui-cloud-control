@@ -36,7 +36,13 @@ RETIRED_MODULES = (
     "app.services.health.session_health",
 )
 
-RETIRED_NAMES = ("get_security_warnings", "get_session_stats")
+RETIRED_NAMES = (
+    "get_security_warnings",
+    "get_session_stats",
+    "DeviceSession",
+    "SessionActivity",
+    "AnalyticsEvent",
+)
 
 
 def _imports_retired_module(module: str) -> bool:
@@ -60,6 +66,8 @@ def _violations_in(tree: ast.AST) -> list[tuple[int, str]]:
                     full = f"{module}.{alias.name}"
                     if _imports_retired_module(full):
                         found.append((node.lineno, f"imports {full}"))
+                    elif alias.name in RETIRED_NAMES:
+                        found.append((node.lineno, f"imports {alias.name}"))
         elif isinstance(node, ast.Attribute) and node.attr in RETIRED_NAMES:
             found.append((node.lineno, f"uses .{node.attr}"))
         elif isinstance(node, ast.Name) and node.id in RETIRED_NAMES:
@@ -80,7 +88,11 @@ def find_violations(root: Path) -> list[str]:
 
 
 def main() -> int:
-    violations = find_violations(Path.cwd())
+    root = Path(__file__).resolve().parent.parent
+    if not (root / SOURCE_DIR).is_dir():
+        print(f"{SOURCE_DIR} not found under {root}", file=sys.stderr)
+        return 2
+    violations = find_violations(root)
     for v in violations:
         print(v)
     if violations:

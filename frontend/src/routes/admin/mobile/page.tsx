@@ -153,7 +153,10 @@ export default function MobileAdminDashboard() {
               Health Alerts
             </div>
             <div className="border-b border-border">
-              {overview && overview.overall_status !== "healthy" && (
+              {overview &&
+                (overview.overall_status === "degraded" ||
+                  overview.overall_status === "down" ||
+                  overview.critical_alerts > 0) && (
                 <div className="flex items-start gap-3 px-6 py-3 border-b border-border">
                   <XCircle className="h-4 w-4 text-red-500 flex-shrink-0 mt-0.5" />
                   <div className="flex-1 min-w-0">
