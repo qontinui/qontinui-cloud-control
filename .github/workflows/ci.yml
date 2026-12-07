@@ -65,6 +65,8 @@ jobs:
           python-version: "3.12"
       - name: frontend relative imports resolve
         run: python3 scripts/check_frontend_imports.py
+      - name: no retired device-session symbols
+        run: python3 scripts/check_retired_session_symbols.py
       - name: gate self-tests
         run: python3 -m unittest discover -s scripts -p 'test_*.py' -v
 

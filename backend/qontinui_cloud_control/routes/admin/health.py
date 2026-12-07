@@ -11,8 +11,6 @@ from app.schemas.health import (
     HealthOverview,
     HealthThresholds,
     RedisHealth,
-    SecurityWarnings,
-    SessionStats,
     TokenBlacklistStats,
 )
 from app.services.health_service import health_service
@@ -107,8 +105,6 @@ async def get_health_overview(
     - Redis availability and performance
     - Database connection pool and status
     - Token blacklist statistics
-    - Security warnings and suspicious activity
-    - Session statistics and adoption rates
     - System resources (CPU, memory, disk)
 
     Cached for 30 seconds to avoid overwhelming system with health checks.
@@ -153,46 +149,6 @@ async def get_health_database(
     """
     db_health = await health_service.get_database_health(db)
     return DatabaseHealth(**db_health)
-
-
-@router.get("/health/security", response_model=SecurityWarnings)
-async def get_health_security(
-    db: AsyncSession = Depends(get_async_db),
-    current_user: User = Depends(require_admin),
-) -> SecurityWarnings:
-    """
-    Get security warnings and suspicious activity alerts.
-
-    Returns (last 24 hours):
-    - Device fingerprint mismatches
-    - New device registrations
-    - Failed login attempts
-    - Untrusted devices count
-    - Users with multiple devices
-    - Alert level and recommendations
-    """
-    security = await health_service.get_security_warnings(db)
-    return SecurityWarnings(**security)
-
-
-@router.get("/health/sessions", response_model=SessionStats)
-async def get_health_sessions(
-    db: AsyncSession = Depends(get_async_db),
-    current_user: User = Depends(require_admin),
-) -> SessionStats:
-    """
-    Get session statistics and adoption metrics.
-
-    Returns:
-    - Total active sessions
-    - Remember me vs standard session counts
-    - Remember me adoption rate (%)
-    - Average session age
-    - Sessions expiring soon (within 1 hour)
-    - Recent activity metrics
-    """
-    sessions = await health_service.get_session_stats(db)
-    return SessionStats(**sessions)
 
 
 @router.get("/health/blacklist", response_model=TokenBlacklistStats)

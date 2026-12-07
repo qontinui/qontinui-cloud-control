@@ -79,8 +79,6 @@ async def websocket_health_monitor(
                 "timestamp": "2025-01-15T10:30:00.000Z",
                 "redis": {...},
                 "database": {...},
-                "security": {...},
-                "sessions": {...},
                 "system": {...}
             }
         }
@@ -191,7 +189,7 @@ async def websocket_health_monitor(
 async def websocket_specific_metrics(
     websocket: WebSocket,
     token: str,
-    metrics: str = "redis,database,security",
+    metrics: str = "redis,database",
     interval: int = 5,
 ):
     """
@@ -200,12 +198,12 @@ async def websocket_specific_metrics(
     Allows clients to subscribe to specific metrics only (lighter weight).
 
     Connection URL:
-        ws://localhost:8000/api/v1/admin/ws/admin/health/metrics?token=<jwt_token>&metrics=redis,security&interval=5
+        ws://localhost:8000/api/v1/admin/ws/admin/health/metrics?token=<jwt_token>&metrics=redis,database&interval=5
 
     Query Parameters:
         token: JWT access token for authentication
         metrics: Comma-separated list of metrics to monitor
-                 Options: redis, database, security, sessions, blacklist, system
+                 Options: redis, database, blacklist, system
         interval: Update interval in seconds (default: 5, min: 1, max: 60)
 
     Message Format:
@@ -214,8 +212,7 @@ async def websocket_specific_metrics(
             "data": {
                 "timestamp": "2025-01-15T10:30:00.000Z",
                 "metrics": {
-                    "redis": {...},
-                    "security": {...}
+                    "redis": {...}
                 }
             }
         }
@@ -229,14 +226,14 @@ async def websocket_specific_metrics(
 
     # Parse requested metrics
     requested_metrics = [m.strip().lower() for m in metrics.split(",")]
-    valid_metrics = ["redis", "database", "security", "sessions", "blacklist", "system"]
+    valid_metrics = ["redis", "database", "blacklist", "system"]
     requested_metrics = [m for m in requested_metrics if m in valid_metrics]
 
     if not requested_metrics:
         await websocket.send_json(
             {
                 "type": "error",
-                "message": "No valid metrics specified. Valid options: redis, database, security, sessions, blacklist, system",
+                "message": "No valid metrics specified. Valid options: redis, database, blacklist, system",
             }
         )
         await websocket.close()
@@ -277,16 +274,6 @@ async def websocket_specific_metrics(
                         metrics_data[
                             "database"
                         ] = await health_service.get_database_health(db)
-
-                    if "security" in requested_metrics:
-                        metrics_data[
-                            "security"
-                        ] = await health_service.get_security_warnings(db)
-
-                    if "sessions" in requested_metrics:
-                        metrics_data[
-                            "sessions"
-                        ] = await health_service.get_session_stats(db)
 
                     if "blacklist" in requested_metrics:
                         metrics_data[

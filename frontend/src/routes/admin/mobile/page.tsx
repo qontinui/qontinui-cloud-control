@@ -22,7 +22,6 @@ interface AnalyticsData {
   dau: number;
   new_users_today: number;
   new_users_week: number;
-  total_sessions_today: number;
 }
 
 export default function MobileAdminDashboard() {
@@ -38,17 +37,6 @@ export default function MobileAdminDashboard() {
     queryKey: ["admin", "health", "overview"],
     queryFn: () => healthService.getHealthOverview(),
     refetchInterval: 60000, // Refresh every minute
-  });
-
-  // Fetch security warnings
-  const {
-    data: securityWarnings,
-    isLoading: warningsLoading,
-    refetch: refetchWarnings,
-  } = useQuery({
-    queryKey: ["admin", "health", "security-warnings"],
-    queryFn: () => healthService.getSecurityWarnings(10),
-    refetchInterval: 60000,
   });
 
   // Fetch analytics for activity data
@@ -90,7 +78,7 @@ export default function MobileAdminDashboard() {
   }, [user, authLoading, router]);
 
   const handleRefresh = async () => {
-    const promises = [refetchHealth(), refetchWarnings(), refetchAnalytics()];
+    const promises = [refetchHealth(), refetchAnalytics()];
 
     toast.promise(Promise.all(promises), {
       loading: "Refreshing...",
@@ -111,21 +99,26 @@ export default function MobileAdminDashboard() {
     return null;
   }
 
-  const isLoading = healthLoading || warningsLoading || analyticsLoading;
+  const isLoading = healthLoading || analyticsLoading;
 
-  // Determine if there are health problems
+  // The overview read either failed (unavailable), or came back with a status.
+  // Only a successful read whose overall_status is healthy with zero critical
+  // alerts is rendered as healthy; a failed or status-less read never is.
+  const overview =
+    healthOverview && !healthOverview.unavailable ? healthOverview : undefined;
+  const healthUnavailable =
+    !!healthOverview &&
+    (healthOverview.unavailable === true ||
+      healthOverview.overall_status === "unknown");
   const hasHealthProblems =
-    (healthOverview?.critical_alerts && healthOverview.critical_alerts > 0) ||
-    healthOverview?.overall_status === "degraded" ||
-    healthOverview?.overall_status === "down" ||
-    securityWarnings?.some(
-      (w) => w.severity === "high" || w.severity === "critical"
-    );
-
-  const criticalWarnings =
-    securityWarnings?.filter(
-      (w) => w.severity === "critical" || w.severity === "high"
-    ) || [];
+    !!overview &&
+    (overview.critical_alerts > 0 ||
+      overview.overall_status === "degraded" ||
+      overview.overall_status === "down");
+  const allHealthy =
+    !!overview &&
+    overview.overall_status === "healthy" &&
+    overview.critical_alerts === 0;
 
   return (
     <div className="h-[calc(100vh-44px)] flex flex-col bg-background overflow-hidden">
@@ -160,76 +153,48 @@ export default function MobileAdminDashboard() {
               Health Alerts
             </div>
             <div className="border-b border-border">
-              {healthOverview &&
-                healthOverview.overall_status !== "healthy" && (
-                  <div className="flex items-start gap-3 px-6 py-3 border-b border-border">
-                    <XCircle className="h-4 w-4 text-red-500 flex-shrink-0 mt-0.5" />
-                    <div className="flex-1 min-w-0">
-                      <div
-                        data-content-role="status"
-                        data-content-label="system health status"
-                        className="font-medium text-sm"
-                      >
-                        System Status:{" "}
-                        {healthOverview.overall_status.toUpperCase()}
-                      </div>
-                      {healthOverview.critical_alerts > 0 && (
-                        <div
-                          data-content-role="metric"
-                          data-content-label="critical alerts count"
-                          className="text-xs text-muted-foreground mt-1"
-                        >
-                          {healthOverview.critical_alerts} critical alert
-                          {healthOverview.critical_alerts !== 1 ? "s" : ""}
-                        </div>
-                      )}
-                    </div>
-                  </div>
-                )}
-
-              {criticalWarnings.slice(0, 3).map((warning) => (
-                <div
-                  key={warning.id}
-                  className="flex items-start gap-3 px-6 py-3 border-b border-border last:border-b-0"
-                >
-                  <AlertTriangle
-                    className={`h-4 w-4 flex-shrink-0 mt-0.5 ${
-                      warning.severity === "critical"
-                        ? "text-red-500"
-                        : "text-orange-500"
-                    }`}
-                  />
+              {overview && overview.overall_status !== "healthy" && (
+                <div className="flex items-start gap-3 px-6 py-3 border-b border-border">
+                  <XCircle className="h-4 w-4 text-red-500 flex-shrink-0 mt-0.5" />
                   <div className="flex-1 min-w-0">
                     <div
-                      data-content-role="body-text"
-                      data-content-label="warning message"
+                      data-content-role="status"
+                      data-content-label="system health status"
                       className="font-medium text-sm"
                     >
-                      {warning.message}
+                      System Status: {overview.overall_status.toUpperCase()}
                     </div>
-                    <div
-                      data-content-role="label"
-                      data-content-label="warning severity and time"
-                      className="text-xs text-muted-foreground mt-1 capitalize"
-                    >
-                      {warning.severity} •{" "}
-                      {new Date(warning.timestamp).toLocaleTimeString()}
-                    </div>
+                    {overview.critical_alerts > 0 && (
+                      <div
+                        data-content-role="metric"
+                        data-content-label="critical alerts count"
+                        className="text-xs text-muted-foreground mt-1"
+                      >
+                        {overview.critical_alerts} critical alert
+                        {overview.critical_alerts !== 1 ? "s" : ""}
+                      </div>
+                    )}
                   </div>
-                </div>
-              ))}
-
-              {criticalWarnings.length > 3 && (
-                <div className="text-xs text-center text-muted-foreground py-2">
-                  +{criticalWarnings.length - 3} more warning
-                  {criticalWarnings.length - 3 !== 1 ? "s" : ""}
                 </div>
               )}
             </div>
           </>
         )}
 
-        {!hasHealthProblems && healthOverview && (
+        {healthUnavailable && (
+          <div className="flex items-center gap-3 px-6 py-3 border-b border-border">
+            <AlertTriangle className="h-4 w-4 text-yellow-500" />
+            <div
+              data-content-role="status"
+              data-content-label="health status unavailable"
+              className="font-medium text-sm"
+            >
+              Health status unavailable
+            </div>
+          </div>
+        )}
+
+        {allHealthy && (
           <div className="flex items-center gap-3 px-6 py-3 border-b border-border">
             <CheckCircle className="h-4 w-4 text-green-500" />
             <div>
@@ -298,21 +263,6 @@ export default function MobileAdminDashboard() {
               className="text-xl font-semibold tabular-nums"
             >
               {analytics?.dau ?? "–"}
-            </div>
-          </div>
-          <div className="bg-background px-4 py-3">
-            <div className="flex items-center gap-1.5 mb-1">
-              <Activity className="h-3.5 w-3.5 text-muted-foreground" />
-              <span className="text-xs text-muted-foreground uppercase tracking-wider">
-                Sessions
-              </span>
-            </div>
-            <div
-              data-content-role="metric"
-              data-content-label="sessions today"
-              className="text-xl font-semibold tabular-nums"
-            >
-              {analytics?.total_sessions_today ?? "–"}
             </div>
           </div>
         </div>

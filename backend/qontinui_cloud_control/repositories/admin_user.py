@@ -342,12 +342,10 @@ class AdminUserRepository:
             "mau": mau,
             "retention_7day": retention_7day,
             "retention_30day": retention_30day,
-            "avg_session_duration": 45,  # Placeholder
             "new_users_today": new_users_today,
             "new_users_week": new_users_week,
             "new_users_month": new_users_month,
             "active_projects_week": active_projects_week,
-            "total_sessions_today": dau * 2,  # Rough estimate
             "conversion_rate": (total_users / max(total_users * 1.5, 1)) * 100,
         }
 

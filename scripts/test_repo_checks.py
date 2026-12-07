@@ -22,6 +22,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import check_frontend_imports  # noqa: E402
 import check_no_coord_import  # noqa: E402
+import check_retired_session_symbols  # noqa: E402
 
 
 def write(root: Path, rel: str, text: str) -> None:
@@ -245,6 +246,53 @@ class FrontendImportTests(unittest.TestCase):
         """The live tree, not a fixture — the assertion package.json now makes."""
         repo_root = Path(__file__).resolve().parent.parent
         self.assertEqual(check_frontend_imports.find_violations(repo_root), [])
+
+
+class RetiredSessionSymbolTests(unittest.TestCase):
+    """`check_retired_session_symbols.find_violations`."""
+
+    def setUp(self) -> None:
+        self._tmp = tempfile.TemporaryDirectory()
+        self.root = Path(self._tmp.name)
+        self.addCleanup(self._tmp.cleanup)
+
+    def _py(self, name: str, text: str) -> None:
+        write(self.root, f"backend/qontinui_cloud_control/{name}", text)
+
+    def _count(self) -> int:
+        return len(check_retired_session_symbols.find_violations(self.root))
+
+    def test_clean_tree_has_no_violations(self) -> None:
+        self._py("a.py", "from app.models.user import User\n")
+        self.assertEqual(self._count(), 0)
+
+    def test_comment_and_docstring_mentions_are_not_hits(self) -> None:
+        self._py(
+            "a.py",
+            '"""Used to call get_session_stats; see app.models.device_session."""\n'
+            "# get_security_warnings was removed\n",
+        )
+        self.assertEqual(self._count(), 0)
+
+    def test_retired_module_import_is_caught(self) -> None:
+        self._py("a.py", "from app.models.device_session import DeviceSession\n")
+        self._py("b.py", "import app.models.analytics_event\n")
+        self._py("c.py", "from app.models import session_activity\n")
+        self._py("d.py", "from app.services.health.security_health import x\n")
+        self.assertEqual(self._count(), 4)
+
+    def test_retired_method_call_is_caught(self) -> None:
+        self._py(
+            "a.py",
+            "async def f(db, hs):\n"
+            "    await hs.get_security_warnings(db)\n"
+            "    await hs.get_session_stats(db)\n",
+        )
+        self.assertEqual(self._count(), 2)
+
+    def test_repo_tree_is_clean(self) -> None:
+        repo = Path(__file__).resolve().parent.parent
+        self.assertEqual(check_retired_session_symbols.find_violations(repo), [])
 
 
 if __name__ == "__main__":

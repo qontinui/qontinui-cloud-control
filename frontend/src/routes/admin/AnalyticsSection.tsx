@@ -6,7 +6,6 @@ import {
   TrendingUp,
   Activity,
   Target,
-  Calendar,
   BarChart3,
 } from "lucide-react";
 import { toast } from "sonner";
@@ -18,12 +17,10 @@ interface AnalyticsData {
   mau: number;
   retention_7day: number;
   retention_30day: number;
-  avg_session_duration: number;
   new_users_today: number;
   new_users_week: number;
   new_users_month: number;
   active_projects_week: number;
-  total_sessions_today: number;
   conversion_rate: number;
 }
 
@@ -51,13 +48,6 @@ export default function AnalyticsSection() {
     } finally {
       setLoading(false);
     }
-  };
-
-  const formatDuration = (minutes: number) => {
-    if (minutes < 60) return `${Math.round(minutes)}m`;
-    const hours = Math.floor(minutes / 60);
-    const mins = Math.round(minutes % 60);
-    return `${hours}h ${mins}m`;
   };
 
   if (loading) {
@@ -129,7 +119,7 @@ export default function AnalyticsSection() {
 
       {/* Engagement strip */}
       <SectionLabel label="Engagement" />
-      <div className="grid grid-cols-3 gap-px bg-border">
+      <div className="grid grid-cols-2 gap-px bg-border">
         <Cell
           icon={<Activity className="h-3.5 w-3.5" />}
           label="7d Retention"
@@ -142,17 +132,11 @@ export default function AnalyticsSection() {
           value={`${analytics.retention_30day.toFixed(1)}%`}
           sub="Users returning after 30 days"
         />
-        <Cell
-          icon={<Calendar className="h-3.5 w-3.5" />}
-          label="Avg Session"
-          value={formatDuration(analytics.avg_session_duration)}
-          sub="Per session"
-        />
       </div>
 
       {/* Conversion & Activity strip */}
       <SectionLabel label="Conversion & Activity" />
-      <div className="grid grid-cols-3 gap-px bg-border">
+      <div className="grid grid-cols-2 gap-px bg-border">
         <Cell
           icon={<Target className="h-3.5 w-3.5" />}
           label="Conversion"
@@ -164,12 +148,6 @@ export default function AnalyticsSection() {
           label="Active Projects"
           value={analytics.active_projects_week}
           sub="Modified in last 7 days"
-        />
-        <Cell
-          icon={<Activity className="h-3.5 w-3.5" />}
-          label="Sessions Today"
-          value={analytics.total_sessions_today}
-          sub="Total logins today"
         />
       </div>
 

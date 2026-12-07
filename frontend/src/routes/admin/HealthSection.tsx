@@ -44,26 +44,6 @@ export default function HealthSection() {
   });
 
   const {
-    data: warnings,
-    isLoading: warningsLoading,
-    refetch: refetchWarnings,
-  } = useQuery({
-    queryKey: ["admin", "health", "security-warnings"],
-    queryFn: () => healthService.getSecurityWarnings(),
-    refetchInterval: autoRefresh ? REFRESH_INTERVAL : false,
-  });
-
-  const {
-    data: sessions,
-    isLoading: sessionsLoading,
-    refetch: refetchSessions,
-  } = useQuery({
-    queryKey: ["admin", "health", "sessions"],
-    queryFn: () => healthService.getSessionStats(),
-    refetchInterval: autoRefresh ? REFRESH_INTERVAL : false,
-  });
-
-  const {
     data: metrics,
     isLoading: metricsLoading,
     refetch: refetchMetrics,
@@ -76,21 +56,17 @@ export default function HealthSection() {
   const isLoading =
     overviewLoading ||
     redisLoading ||
-    warningsLoading ||
-    sessionsLoading ||
     metricsLoading;
 
   useEffect(() => {
     if (!isLoading) setLastUpdated(new Date());
-  }, [isLoading, overview, redis, warnings, sessions, metrics]);
+  }, [isLoading, overview, redis, metrics]);
 
   const handleRefresh = () => {
     toast.promise(
       Promise.all([
         refetchOverview(),
         refetchRedis(),
-        refetchWarnings(),
-        refetchSessions(),
         refetchMetrics(),
       ]),
       {
@@ -122,7 +98,7 @@ export default function HealthSection() {
   };
 
   const statusBadge = (
-    status: "healthy" | "degraded" | "down" | "disabled"
+    status: "healthy" | "degraded" | "down" | "disabled" | "unknown"
   ) => {
     const map = {
       healthy: { cls: "bg-green-500/10 text-green-500", Icon: CheckCircle },
@@ -132,6 +108,7 @@ export default function HealthSection() {
       },
       down: { cls: "bg-red-500/10 text-red-500", Icon: AlertCircle },
       disabled: { cls: "bg-muted text-muted-foreground", Icon: AlertCircle },
+      unknown: { cls: "bg-muted text-muted-foreground", Icon: AlertCircle },
     };
     const { cls, Icon } = map[status];
     return (
@@ -200,7 +177,11 @@ export default function HealthSection() {
 
       {/* Overview status strip */}
       <SectionLabel label="Service Overview" />
-      {overview ? (
+      {overview?.unavailable ? (
+        <div className="px-6 py-4 text-sm text-muted-foreground">
+          Health overview unavailable (HTTP {overview.http_status})
+        </div>
+      ) : overview ? (
         <div className="grid grid-cols-4 gap-px bg-border">
           <StatusCell
             icon={<Server className="h-3.5 w-3.5" />}
@@ -222,7 +203,7 @@ export default function HealthSection() {
             icon={<Activity className="h-3.5 w-3.5" />}
             label="Overall"
             badge={statusBadge(overview.overall_status)}
-            sub={`${overview.active_sessions} sessions \u00b7 ${overview.critical_alerts} alerts`}
+            sub={`${overview.critical_alerts} alerts`}
           />
         </div>
       ) : (
@@ -318,78 +299,8 @@ export default function HealthSection() {
         <LoadingRow />
       )}
 
-      {/* Sessions */}
-      <SectionLabel label="Sessions" />
-      {sessions ? (
-        <div className="grid grid-cols-4 gap-px bg-border">
-          <Cell
-            label="Active"
-            value={sessions.total_active_sessions}
-            sub={`${sessions.active_users_now} users online`}
-          />
-          <Cell
-            label="Standard"
-            value={sessions.standard_sessions ?? 0}
-            sub={`${(100 - (sessions.remember_me_percentage ?? 0)).toFixed(0)}%`}
-          />
-          <Cell
-            label="Remember Me"
-            value={sessions.remember_me_sessions ?? 0}
-            sub={`${(sessions.remember_me_percentage ?? 0).toFixed(0)}%`}
-          />
-          <Cell
-            label="Today"
-            value={sessions.sessions_today ?? 0}
-            sub={`Avg ${(sessions.average_session_duration_minutes ?? 0).toFixed(0)}m`}
-          />
-        </div>
-      ) : (
-        <LoadingRow />
-      )}
-
-      {/* Security Warnings */}
-      <SectionLabel
-        label={`Security Warnings${warnings ? ` (${warnings.length})` : ""}`}
-      />
-      {warnings && warnings.length > 0 ? (
-        <table className="w-full text-sm">
-          <thead className="bg-muted/80">
-            <tr className="text-left text-xs text-muted-foreground uppercase tracking-wider">
-              <th className="px-6 py-2 font-medium">Time</th>
-              <th className="px-3 py-2 font-medium">Severity</th>
-              <th className="px-3 py-2 font-medium">Type</th>
-              <th className="px-3 py-2 font-medium">Message</th>
-              <th className="px-3 py-2 font-medium">User</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-border">
-            {warnings.slice(0, 20).map((w) => (
-              <tr key={w.id} className="hover:bg-muted/30">
-                <td className="px-6 py-2 text-xs text-muted-foreground whitespace-nowrap">
-                  {new Date(w.timestamp).toLocaleString()}
-                </td>
-                <td className="px-3 py-2">
-                  <SeverityBadge severity={w.severity} />
-                </td>
-                <td className="px-3 py-2 text-xs">
-                  {w.type.replace(/_/g, " ")}
-                </td>
-                <td className="px-3 py-2 text-sm">{w.message}</td>
-                <td className="px-3 py-2 text-xs text-muted-foreground">
-                  {w.user_email || "—"}
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      ) : (
-        <div className="px-6 py-4 text-sm text-muted-foreground">
-          {warnings ? "No security warnings." : "Loading..."}
-        </div>
-      )}
-
       {/* Critical alert banner */}
-      {overview && overview.critical_alerts > 0 && (
+      {overview && !overview.unavailable && overview.critical_alerts > 0 && (
         <div className="mx-6 my-3 p-3 rounded-md bg-red-500 text-white text-sm">
           <span className="font-medium">
             {overview.critical_alerts} critical{" "}
@@ -471,23 +382,5 @@ function Cell({
         </div>
       )}
     </div>
-  );
-}
-
-function SeverityBadge({
-  severity,
-}: {
-  severity: "low" | "medium" | "high" | "critical";
-}) {
-  const map = {
-    low: "text-blue-500 border-blue-500/30",
-    medium: "text-yellow-500 border-yellow-500/30",
-    high: "text-orange-500 border-orange-500/30",
-    critical: "text-red-500 border-red-500/30",
-  };
-  return (
-    <Badge variant="outline" className={`text-xs ${map[severity]}`}>
-      {severity}
-    </Badge>
   );
 }

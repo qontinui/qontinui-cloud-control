@@ -147,6 +147,11 @@ name = "frontend-imports"
 command = ["python", "scripts/check_frontend_imports.py"]
 
 [[steps]]
+name = "no-retired-session-symbols"
+# ci.yml `repo-checks` step "no retired device-session symbols".
+command = ["python", "scripts/check_retired_session_symbols.py"]
+
+[[steps]]
 name = "gate-self-tests"
 # ci.yml `repo-checks` step "gate self-tests".
 # Each checker above must pass a known-good fixture AND trip on a

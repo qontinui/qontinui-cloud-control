@@ -42,6 +42,5 @@ add_model_registrar(_register_models)
 # No `register_service()` call: the `app.extensions` service-slot mechanism
 # exists for OSS code that reaches INTO cloud-control via `get_service(name)`,
 # and no such OSS call site exists. cloud-control's own consumers import their
-# services directly — `auth_analytics_aggregator`, for instance, is imported by
-# `routes/admin/analytics.py`. Wire a slot here when an OSS `get_service()`
+# services directly. Wire a slot here when an OSS `get_service()`
 # caller actually appears, not before.
