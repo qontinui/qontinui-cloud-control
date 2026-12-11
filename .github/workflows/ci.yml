@@ -218,6 +218,57 @@ jobs:
           echo "fleet-nouns.toml at $PIN_REF verified (sha256 $got)."
           echo "QONTINUI_FLEET_NOUNS_FILE=$file" >> "$GITHUB_ENV"
 
+      # Same shape, second input: qontinui-web's
+      # src/app/(app)/admin/coord/spawns/_lib/spawnPathContract.test.ts reads
+      # the spawn contract from $QONTINUI_SPAWN_CONTRACT_FILE under CI and is
+      # RED when it is unset. Web provisions it with `.github/actions/spawn-contract`,
+      # which also reads its pin from the workspace root, so this mirrors that
+      # action against `qontinui-web/spawn-contract.pin.toml`.
+      - name: Read qontinui-web's spawn contract pin
+        id: spawn_contract_pin
+        run: |
+          python3 - "$GITHUB_WORKSPACE/qontinui-web/spawn-contract.pin.toml" >> "$GITHUB_OUTPUT" <<'PY'
+          import re, sys, tomllib
+          path = sys.argv[1]
+          with open(path, "rb") as fh:
+              pin = tomllib.load(fh).get("spawn_contract", {})
+          ref, sha = pin.get("ref", ""), pin.get("sha256", "")
+          if not (isinstance(ref, str) and re.fullmatch(r"[0-9a-f]{40}", ref)
+                  and isinstance(sha, str) and re.fullmatch(r"[0-9a-f]{64}", sha)):
+              print(f"::error title=spawn contract pin::{path} must carry [spawn_contract] ref (40 hex) and sha256 (64 hex)", file=sys.stderr)
+              sys.exit(1)
+          print(f"ref={ref}")
+          print(f"sha256={sha}")
+          PY
+
+      - name: Checkout qontinui-schemas spawn_authorization.json (public sibling, pinned ref)
+        uses: actions/checkout@v4
+        with:
+          repository: qontinui/qontinui-schemas
+          ref: ${{ steps.spawn_contract_pin.outputs.ref }}
+          path: .sibling/qontinui-schemas-spawn-contract
+          sparse-checkout: rust/src/spawn_authorization.json
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+
+      - name: Verify the spawn contract digest and export QONTINUI_SPAWN_CONTRACT_FILE
+        env:
+          PIN_REF: ${{ steps.spawn_contract_pin.outputs.ref }}
+          PIN_SHA256: ${{ steps.spawn_contract_pin.outputs.sha256 }}
+        run: |
+          file="$GITHUB_WORKSPACE/.sibling/qontinui-schemas-spawn-contract/rust/src/spawn_authorization.json"
+          if [ ! -f "$file" ]; then
+            echo "::error title=spawn contract::$file absent after checking out qontinui-schemas at $PIN_REF"
+            exit 1
+          fi
+          got="$(sha256sum "$file" | cut -d' ' -f1)"
+          if [ "$got" != "$PIN_SHA256" ]; then
+            echo "::error title=spawn contract::$file has sha256 $got; qontinui-web/spawn-contract.pin.toml pins $PIN_SHA256 at $PIN_REF"
+            exit 1
+          fi
+          echo "spawn_authorization.json at $PIN_REF verified (sha256 $got)."
+          echo "QONTINUI_SPAWN_CONTRACT_FILE=$file" >> "$GITHUB_ENV"
+
       - name: Setup Node.js
         uses: actions/setup-node@v5
         with:
