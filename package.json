@@ -7,13 +7,13 @@
   "main": "./frontend/src/index.ts",
   "//": "No `test` script on purpose: the previous `vitest run` could not run (vitest was not a dependency, and neither a config nor a test file existed). A JS suite here needs the host app's `@/*` alias graph, since this package compiles inside qontinui-web. See .qontinui/ci.toml. The scripts/ gates are tested by `python3 -m unittest discover -s scripts`.",
   "//exports": "No `exports` map on purpose. `main` alone is what qontinui-web's dynamic `import(\"@qontinui/cloud-control\")` resolves, and adding `exports` would ALSO make it an encapsulation boundary that hides every subpath not listed. Wildcard targets do no extension resolution either, so a single `./services/*` pattern cannot serve both .ts and .tsx. This claim is now GATED rather than asserted: `scripts/check_frontend_imports.py` fails the build if any file under frontend/src imports this package by its own name, so a deep-import consumer cannot appear unnoticed. Intra-package imports must be relative; host imports use the `@/` alias.",
-  "//peerDependencies": "NO `@qontinui/web` ENTRY, and its absence is the fix for a real defect. No package by that name exists in the workspace — qontinui-web/frontend/package.json declares `\"name\": \"frontend\"` (and is `private`), and neither its tsconfig `paths` nor its next.config `resolve.alias` maps the specifier. The peer dep was therefore unsatisfiable, and `frontend/src/index.ts` imported `@qontinui/web/lib/extension-slots` through it, so this package's ONLY entry point failed to resolve — silently, because layout.tsx loads it with `.catch(() => {})`. The host relationship is expressed by the `@/*` tsconfig alias of the app this package compiles inside, not by a package dependency.",
+  "//peerDependencies": "NO `@qontinui/web` ENTRY, and its absence is the fix for a real defect. No package by that name exists in the workspace — qontinui-web/frontend/package.json declares `\"name\": \"frontend\"` (and is `private`), and neither its tsconfig `paths` nor its next.config `resolve.alias` maps the specifier. The peer dep was therefore unsatisfiable, and `frontend/src/index.ts` imported `@qontinui/web/lib/extension-slots` through it, so this package's ONLY entry point failed to resolve — silently, because layout.tsx loads it with `.catch(() => {})`. The host relationship is expressed by the `@/*` tsconfig alias of the app this package compiles inside, not by a package dependency. THE RANGES BELOW ARE CHECKED, NOT TRUSTED: npm never resolves them, because qontinui-web's overlay links this package into its node_modules by a directory junction rather than installing it, so they read `^14` (next) and `^18` (react, react-dom) while the host ran Next 15.5.19 and React 19.1.5 and nothing noticed. ci.yml's `composed-typecheck` job now runs scripts/check_host_peer_ranges.py against qontinui-web's lockfile, and goes red when a version the host locks leaves a range declared here.",
   "dependencies": {
     "@stripe/stripe-js": "^4"
   },
   "peerDependencies": {
-    "react": "^18",
-    "react-dom": "^18",
-    "next": "^14"
+    "react": "^19",
+    "react-dom": "^19",
+    "next": "^15 || ^16"
   }
 }

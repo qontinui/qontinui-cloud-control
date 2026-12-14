@@ -127,13 +127,14 @@ jobs:
     # exist but stay unmounted goes in that test's `UNMOUNTED` list, with a
     # reason. Do not "fix" this by deleting the step the first time it fires.
     #
-    # NO LINT STEP, DELIBERATELY. qontinui-web's .eslintrc.json ignorePatterns
-    # contains "node_modules/", and the overlay links this repo to exactly
-    # frontend/node_modules/@qontinui/cloud-control there. ESLint takes its file
-    # set from directory globs, never from the module graph, so the `@cloud/*`
-    # alias cannot pull these sources in. A lint step would be green regardless
-    # of what is in this repo — worse than no step, because it would read as
-    # coverage.
+    # NO LINT STEP, DELIBERATELY. qontinui-web's lint takes its file set from
+    # directories (its `src/` tree, plus next.config.mjs, config/ and scripts/
+    # through `lint:config`), never from the module graph, and ESLint never
+    # lints node_modules. The overlay links this repo to exactly
+    # frontend/node_modules/@qontinui/cloud-control there, so neither the
+    # `@cloud/*` alias nor the package import can pull these sources in. A lint
+    # step would be green regardless of what is in this repo — worse than no
+    # step, because it would read as coverage.
     #
     # qontinui-web is public (AGPL-3.0), so the checkout needs no credentials.
     name: Composed type-check (inside qontinui-web)
@@ -161,6 +162,16 @@ jobs:
         with:
           repository: qontinui/qontinui-web
           path: qontinui-web
+
+      # This repo's package.json peer ranges are never resolved by npm: the
+      # overlay links this repo into qontinui-web's node_modules by a junction
+      # instead of installing it, so a range the host has left goes unreported
+      # (they read ^14 / ^18 while the host ran Next 15 and React 19). This
+      # step checks them against qontinui-web's lockfile, the same default
+      # branch the rest of this job builds. It reads JSON only, so it needs no
+      # Node and runs before `Setup Node.js`.
+      - name: Host peer ranges admit qontinui-web's locked versions
+        run: python3 cloud-control/scripts/check_host_peer_ranges.py --package-json cloud-control/package.json --host-lock qontinui-web/frontend/package-lock.json
 
       # qontinui-web's `npm test` carries
       # eslint-rules/no-dev-stack-fallback.vocabulary.test.mjs, which under CI
