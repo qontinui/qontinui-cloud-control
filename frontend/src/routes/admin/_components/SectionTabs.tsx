@@ -6,7 +6,6 @@ import {
   HeartPulse,
   Settings,
   Bell,
-  Download,
 } from "lucide-react";
 import type { Section } from "../_hooks/useAdminGuard";
 
@@ -18,7 +17,6 @@ const SECTION_TABS = [
   { key: "health" as const, label: "Health", icon: HeartPulse },
   { key: "system" as const, label: "System", icon: Settings },
   { key: "notifications" as const, label: "Notifications", icon: Bell },
-  { key: "downloads" as const, label: "Downloads", icon: Download },
 ];
 
 interface SectionTabsProps {

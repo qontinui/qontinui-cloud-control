@@ -17,7 +17,6 @@ const AnalyticsSection = lazy(() => import("./AnalyticsSection"));
 const NotificationsSection = lazy(() => import("./NotificationsSection"));
 const HealthSection = lazy(() => import("./HealthSection"));
 const SystemSection = lazy(() => import("./SystemSection"));
-const DownloadsSection = lazy(() => import("./DownloadsSection"));
 
 export default function AdminDashboard() {
   const { user, authLoading } = useAdminGuard();
@@ -89,7 +88,6 @@ export default function AdminDashboard() {
             {activeSection === "health" && <HealthSection />}
             {activeSection === "system" && <SystemSection />}
             {activeSection === "notifications" && <NotificationsSection />}
-            {activeSection === "downloads" && <DownloadsSection />}
           </Suspense>
         </div>
       </div>
