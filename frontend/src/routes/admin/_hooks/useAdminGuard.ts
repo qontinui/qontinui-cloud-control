@@ -10,8 +10,7 @@ export type Section =
   | "analytics"
   | "health"
   | "system"
-  | "notifications"
-  | "downloads";
+  | "notifications";
 
 export function useAdminGuard() {
   const { user, loading: authLoading } = useAuth();
