@@ -57,6 +57,14 @@
 #    `npm test` inside a SIBLING checkout of qontinui-web, because that is the
 #    only place these sources resolve.
 #
+#    Its step "Host peer ranges admit qontinui-web's locked versions" is not
+#    mirrored either, for a narrower reason: it runs from this repo's root
+#    (`scripts/check_host_peer_ranges.py`, stdlib only), but its input is
+#    qontinui-web's `frontend/package-lock.json`, read out of that same
+#    sibling checkout, which the NO [[siblings]] note below declines to
+#    declare until this item closes. The checker itself IS covered on this
+#    lane: `gate-self-tests` runs its tests against a fixture lockfile.
+#
 #    THE BLOCKER IS `working_dir`, NOT PROVISIONING. Stated precisely because the
 #    obvious guess is wrong and would send the next reader after the wrong fix:
 #    this lane CAN provision siblings — qontinui-web's own manifest declares two
@@ -102,9 +110,11 @@ version = 1
 # carries NO `path =` dependency: its own comment records the deliberate design,
 # that qontinui-web is consumed by an explicit `pip install -e ../qontinui-web/
 # backend` at install time rather than as a path-dep, precisely so no absolute
-# `file://` path is baked in. package.json names
-# `"@qontinui/web": "file:../qontinui-web/frontend"` as a PEER dependency, which
-# by definition the consumer supplies — and no gated step below resolves it.
+# `file://` path is baked in. package.json names NO `@qontinui/web` peer: its
+# own `//peerDependencies` note records that entry's removal as a fix. Its
+# remaining peers (next, react, react-dom) are the host app's to supply, and
+# no step below resolves them; ci.yml's `composed-typecheck` checks their
+# ranges against qontinui-web's lockfile (item 4).
 #
 # Provisioning qontinui-web here would therefore serve no step and diverge from
 # the Actions lane. (Note the arrow runs the other way in practice:
