@@ -72,4 +72,4 @@ Note that npm is the only supported package manager here: qontinui-web's
 
 ## License
 
-Licensed under the **GNU Affero General Public License v3.0 or later** (`AGPL-3.0-or-later`). See [`LICENSE`](LICENSE) for the full text. Contributions are accepted under the Developer Certificate of Origin — see [`CONTRIBUTING.md`](CONTRIBUTING.md).
+Licensed under the **GNU Affero General Public License v3.0 or later** (`AGPL-3.0-or-later`). See [`LICENSE`](LICENSE) for the full text. Outside pull requests are not accepted at present; if outside contributions open, they are accepted under the Developer Certificate of Origin — see [`CONTRIBUTING.md`](CONTRIBUTING.md).
