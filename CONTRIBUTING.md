@@ -2,6 +2,8 @@
 
 Thanks for your interest in contributing. This document explains how to submit changes and what you're agreeing to when you do.
 
+**Outside pull requests are not accepted at present.** Every change to this repository comes from a branch of this repository, pushed by the maintainer or the maintainer's automation, and a pull request from a fork will not be merged. The terms and steps below are the ones that apply if outside contributions open.
+
 ## License & contributions
 
 This project is licensed under the **GNU Affero General Public License v3.0 or later** (`AGPL-3.0-or-later`). See [`LICENSE`](LICENSE) for the full text. Contributors should be aware:
@@ -25,7 +27,7 @@ cloud-control is the open cloud extension to [`qontinui-web`](https://github.com
 2. Make your change. Add tests where appropriate (`vitest` on the frontend, `pytest` on the backend).
 3. Run the local checks (lint, format, tests) — the `README` documents the exact commands.
 4. Open a pull request against `main`. Describe the *why* in the PR body, not the *what*.
-5. Ensure every commit carries a `Signed-off-by` trailer (`git commit -s`) — the DCO bot checks this.
+5. Ensure every commit carries a `Signed-off-by` trailer (`git commit -s`).
 6. A maintainer will review.
 
 ## Code of conduct
