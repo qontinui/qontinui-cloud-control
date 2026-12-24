@@ -3,6 +3,7 @@
 import asyncio
 from datetime import UTC, datetime
 from typing import Any
+from uuid import UUID
 
 import stripe
 from app.models.user import User
@@ -15,6 +16,20 @@ from qontinui_cloud_control.models.subscription import (
     SubscriptionTier,
 )
 from qontinui_cloud_control.services.stripe.tier_service import TierService
+
+
+def _billing_period(stripe_sub: dict) -> tuple[datetime, datetime]:
+    """When the subscription's current billing period starts and ends.
+
+    Stripe API versions from 2025-03-31 hold the period on the subscription's item,
+    earlier ones on the subscription. An event has its webhook endpoint's version.
+    """
+    item = stripe_sub["items"]["data"][0]
+    holder = item if "current_period_start" in item else stripe_sub
+    return (
+        datetime.fromtimestamp(holder["current_period_start"], tz=UTC),
+        datetime.fromtimestamp(holder["current_period_end"], tz=UTC),
+    )
 
 
 class CheckoutCompletedProcessor:
@@ -33,7 +48,7 @@ class CheckoutCompletedProcessor:
             session: Stripe checkout session object
             db: Database session
         """
-        user_id = int(session["metadata"]["user_id"])
+        user_id = UUID(session["metadata"]["user_id"])
         subscription_id = session["subscription"]
 
         # Retrieve the subscription from Stripe (run in thread pool)
@@ -56,12 +71,9 @@ class CheckoutCompletedProcessor:
             subscription.stripe_price_id = price_id
             subscription.tier = tier  # type: ignore[assignment]
             subscription.status = SubscriptionStatus.ACTIVE.value  # type: ignore[assignment]
-            subscription.current_period_start = datetime.fromtimestamp(  # type: ignore[assignment]
-                stripe_sub["current_period_start"], tz=UTC
-            )
-            subscription.current_period_end = datetime.fromtimestamp(  # type: ignore[assignment]
-                stripe_sub["current_period_end"], tz=UTC
-            )
+            start, end = _billing_period(stripe_sub)
+            subscription.current_period_start = start  # type: ignore[assignment]
+            subscription.current_period_end = end  # type: ignore[assignment]
             subscription.cancel_at_period_end = stripe_sub["cancel_at_period_end"]
 
             # Also update user subscription_tier
@@ -95,12 +107,9 @@ class SubscriptionUpdatedProcessor:
 
         if subscription:
             subscription.status = stripe_sub["status"]
-            subscription.current_period_start = datetime.fromtimestamp(  # type: ignore[assignment]
-                stripe_sub["current_period_start"], tz=UTC
-            )
-            subscription.current_period_end = datetime.fromtimestamp(  # type: ignore[assignment]
-                stripe_sub["current_period_end"], tz=UTC
-            )
+            start, end = _billing_period(stripe_sub)
+            subscription.current_period_start = start  # type: ignore[assignment]
+            subscription.current_period_end = end  # type: ignore[assignment]
             subscription.cancel_at_period_end = stripe_sub["cancel_at_period_end"]
 
             if stripe_sub["cancel_at_period_end"]:
