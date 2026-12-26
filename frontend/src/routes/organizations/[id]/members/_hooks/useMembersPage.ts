@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, useCallback } from "react";
+import { useEffect, useState, useCallback, type MouseEvent } from "react";
 import { useParams } from "next/navigation";
 import { useAuth } from "@/contexts/auth-context";
 import { useOrganization } from "@/hooks/useOrganization";
@@ -56,11 +56,53 @@ export function useMembersPage() {
   const handleInvite = useCallback(
     async (email: string, role: MemberRole) => {
       if (!email || !orgId) return;
-      await inviteMember(orgId, email, role);
-      toast.success(`Invitation sent to ${email}`);
-      await getMembers(orgId);
+      // One toast for each address, so that a later invite replaces the notice
+      // of an earlier one, whose "Send again" would restore the earlier role.
+      const id = `invite:${orgId}:${email.trim().toLowerCase()}`;
+      const send = async () => {
+        const invitation = await inviteMember(orgId, email, role);
+        if (invitation.email_sent) {
+          toast.dismiss(id);
+          toast.success(`Invitation sent to ${email}`);
+          return;
+        }
+        toast.warning("Invitation saved, but the email was not sent", {
+          ...retry,
+          description: email,
+        });
+      };
+      // The page lists no invitations, so the toast is the only record of
+      // the unsent one: it stays until it is used or closed.
+      const retry = {
+        id,
+        duration: Infinity,
+        closeButton: true,
+        action: {
+          label: "Send again",
+          // Inviting the same address again renews the invitation and
+          // sends its email again.
+          onClick: (event: MouseEvent) => {
+            // Keep the toast open, to show the progress and then the result.
+            event.preventDefault();
+            toast.loading("Sending the invitation again", {
+              id,
+              description: email,
+              duration: Infinity,
+              action: undefined,
+            });
+            send().catch((err: unknown) => {
+              console.error("Failed to send the invitation again:", err);
+              toast.error(`Failed to send the invitation to ${email}`, {
+                ...retry,
+                description: err instanceof Error ? err.message : undefined,
+              });
+            });
+          },
+        },
+      };
+      await send();
     },
-    [orgId, inviteMember, getMembers]
+    [orgId, inviteMember]
   );
 
   const handleUpdateRole = useCallback(

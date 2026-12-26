@@ -2,7 +2,7 @@
 Organization services package.
 
 Provides business logic for organization management, team membership,
-invitations, and statistics.
+and statistics.
 """
 
 from qontinui_cloud_control.services.organization.membership_service import (
