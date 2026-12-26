@@ -296,23 +296,6 @@ export class OrganizationService {
     }
   }
 
-  /**
-   * Accept an invitation using a token
-   */
-  async acceptInvitation(token: string): Promise<void> {
-    const response = await this.httpClient.fetch(
-      `${this.apiUrl}/api/v1/invitations/${token}/accept`,
-      {
-        method: "POST",
-      }
-    );
-
-    if (!response.ok) {
-      const error = await response.json().catch(() => ({}));
-      throw new Error(error.message || "Failed to accept invitation");
-    }
-  }
-
   // ============================================================================
   // Current Organization Management
   // ============================================================================

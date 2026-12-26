@@ -4,7 +4,6 @@ Organizations API endpoints for team collaboration.
 Provides endpoints for:
 - Creating and managing organizations
 - Managing team members
-- Sending and accepting invitations
 - Switching organization context
 """
 
@@ -16,9 +15,6 @@ from app.api.deps import get_async_db, get_current_active_user_async
 from app.middleware.rate_limit import user_limiter
 from app.models.user import User
 from app.schemas.collaboration import (
-    InvitationAccept,
-    InvitationCreate,
-    InvitationResponse,
     OrganizationCreate,
     OrganizationResponse,
     OrganizationStatistics,
@@ -217,69 +213,6 @@ async def remove_team_member(
         target_user_id=user_id,
         current_user_id=current_user.id,
         request=request,
-    )
-
-
-# ============================================================================
-# Invitations
-# ============================================================================
-
-
-@router.post(
-    "/{organization_id}/invitations",
-    response_model=InvitationResponse,
-    status_code=status.HTTP_201_CREATED,
-)
-async def create_invitation(
-    *,
-    db: AsyncSession = Depends(get_async_db),
-    organization_id: UUID,
-    invitation_in: InvitationCreate,
-    current_user: User = Depends(get_current_active_user_async),
-) -> Any:
-    """Create and send an organization invitation (admin only)."""
-    return await membership_service.create_invitation(
-        db=db,
-        org_id=organization_id,
-        invitation_in=invitation_in,
-        current_user_id=current_user.id,
-        current_user_username=current_user.username,
-        current_user_email=current_user.email,
-    )
-
-
-@router.get("/{organization_id}/invitations", response_model=list[InvitationResponse])
-async def list_invitations(
-    *,
-    db: AsyncSession = Depends(get_async_db),
-    organization_id: UUID,
-    current_user: User = Depends(get_current_active_user_async),
-    skip: int = Query(0, ge=0),
-    limit: int = Query(100, ge=1, le=100),
-) -> Any:
-    """List organization invitations (admin only)."""
-    return await membership_service.list_invitations(
-        db=db,
-        org_id=organization_id,
-        user_id=current_user.id,
-        skip=skip,
-        limit=limit,
-    )
-
-
-@router.post("/invitations/accept", response_model=TeamMemberResponse)
-async def accept_invitation(
-    *,
-    db: AsyncSession = Depends(get_async_db),
-    invitation_accept: InvitationAccept,
-    current_user: User = Depends(get_current_active_user_async),
-) -> Any:
-    """Accept an organization invitation."""
-    return await membership_service.accept_invitation(
-        db=db,
-        token=invitation_accept.token,
-        user_id=current_user.id,
-        user_email=current_user.email,
     )
 
 

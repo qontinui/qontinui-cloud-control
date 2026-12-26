@@ -56,8 +56,28 @@ export function useMembersPage() {
   const handleInvite = useCallback(
     async (email: string, role: MemberRole) => {
       if (!email || !orgId) return;
-      await inviteMember(orgId, email, role);
-      toast.success(`Invitation sent to ${email}`);
+      const send = async () => {
+        const invitation = await inviteMember(orgId, email, role);
+        if (invitation.email_sent) {
+          toast.success(`Invitation sent to ${email}`);
+          return;
+        }
+        toast.warning("Invitation saved, but the email was not sent", {
+          description: email,
+          action: {
+            label: "Send again",
+            // Inviting the same address again renews the invitation and
+            // sends its email again.
+            onClick: () => {
+              send().catch((err: unknown) => {
+                console.error("Failed to send the invitation again:", err);
+                toast.error(`Failed to send the invitation to ${email}`);
+              });
+            },
+          },
+        });
+      };
+      await send();
       await getMembers(orgId);
     },
     [orgId, inviteMember, getMembers]
