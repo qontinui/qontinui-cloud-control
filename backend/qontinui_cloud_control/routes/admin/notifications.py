@@ -130,13 +130,13 @@ async def send_test_notification(
             f"Sent by: {current_user.username} ({current_user.email})"
         ),
         html_body=None,
+        email_kind="admin_test",
     )
 
     if success:
         logger.info(
             "admin_test_notification_sent",
             admin_id=str(current_user.id),
-            to_email=settings.notification_email,
         )
         return {
             "success": True,
@@ -146,7 +146,6 @@ async def send_test_notification(
         logger.error(
             "admin_test_notification_failed",
             admin_id=str(current_user.id),
-            to_email=settings.notification_email,
         )
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
