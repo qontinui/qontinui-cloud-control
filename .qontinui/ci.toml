@@ -87,7 +87,7 @@
 #    ONE UNTESTED CANDIDATE, named so this gap is not mistaken for permanent:
 #    `npm --prefix <dir> ci` / `npm --prefix <dir> run <script>` sets npm's
 #    prefix and runs lifecycle scripts from there, and `..` in argv is legal on
-#    this lane. Whether that is faithful for all four steps has NOT been
+#    this lane. Whether that is faithful for the npm steps has NOT been
 #    verified. Verify it before either closing this gap or declaring it closed
 #    for good; do not mirror the job on the strength of the guess.
 #
