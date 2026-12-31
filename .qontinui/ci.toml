@@ -6,24 +6,24 @@
 # PARITY IS A REVIEW-TIME INVARIANT: the steps below mirror the gate commands of
 # .github/workflows/boundary-guard.yml (`no-coord-import`) and
 # .github/workflows/ci.yml (`repo-checks`, `python-lint`) — every job except
-# `composed-typecheck`, which is disclosed in item 4 below. When either changes,
-# update this file in the SAME PR. Actions steps are referenced by NAME below,
-# never by line number — line numbers move and a stale citation makes the
-# invariant unauditable.
+# `backend-tests` and `composed-typecheck`, which are disclosed in items 1 and 4
+# below. When either changes, update this file in the SAME PR. Actions steps are
+# referenced by NAME below, never by line number — line numbers move and a stale
+# citation makes the invariant unauditable.
 #
 # Commands are argv arrays (never shell strings); env is limited to the runner's
 # allowlist (qontinui-runner/src-tauri/src/ci_node/manifest.rs::ENV_ALLOWLIST);
 # `[limits]` values are ceilings the executor caps against host-derived sizing.
 #
 # ===========================================================================
-# COVERAGE: EVERY ACTIONS GATE IS MIRRORED EXCEPT ONE, AND THE EXCEPTION IS
+# COVERAGE: EVERY ACTIONS GATE IS MIRRORED EXCEPT TWO, AND THE EXCEPTIONS ARE
 # NAMED. Until `composed-typecheck` was added, the "what cannot run" section
 # every other manifest in this fleet needs was, for this repo, EMPTY — not
 # because gates were dropped, but because the Actions lane was deliberately
 # built out of gates that need no `services:` database, no docker daemon, no
 # marketplace-only Action and no sibling checkout. That constraint is still the
-# rule and is still recorded in ci.yml's header; it now has exactly one recorded
-# exception, item 4 below. Everything else here remains fully mirrored.
+# rule and is still recorded in ci.yml's header; it now has exactly two recorded
+# exceptions, items 1 and 4 below. Everything else here remains fully mirrored.
 #
 # Superseded note (was items 1-2 of this header, resolved by the follow-up PR
 # that added ci.yml): backend/ previously had no lint/format/type-check job
@@ -36,13 +36,18 @@
 # here. Gating a script that fails on invocation would have been worse than the
 # gap it replaced.
 #
-# STILL NOT GATED, AND WHY:
+# STILL NOT GATED ON THIS LANE, AND WHY:
 #
-# 1. No pytest job. There are no Python tests of backend/ to run — the package
-#    is import-coupled to qontinui-web's `app.*`, which this lane cannot
-#    provision until the plan's Phase 1 (sibling path-dep provisioning) lands.
-#    The repo's own testable surface — the gate scripts — IS tested, by the
-#    stdlib `unittest` step below.
+# 1. ci.yml's `backend-tests` job — the pytest suite in backend/tests, on the
+#    Actions lane only. backend/ imports qontinui-web's `app.*`, so the job
+#    installs qontinui-web's backend, with its qontinui-schemas path dependency,
+#    through Poetry, and runs the tests from inside that sibling checkout.
+#    This lane can provision both siblings, but it has the `working_dir` limit
+#    of item 4, and its tool registry does not provide Poetry (item 3).
+#    `poetry -C <dir>` is an UNTESTED way around the first; verify it before
+#    mirroring the job.
+#    The gate scripts ARE tested on this lane, by the stdlib `unittest` step
+#    below.
 # 2. SUPERSEDED — there IS a JS/TS gate now, on the Actions lane only.
 #    This item used to read "No JS/TS gate of any kind, for the alias-graph
 #    reason given above." The alias-graph fact has not changed: frontend/ still
@@ -101,10 +106,11 @@ version = 1
 
 # NO [[siblings]] — and that is a checked statement, not an omission.
 #
-# ci.yml's `composed-typecheck` DOES check out qontinui-web, and this list still
-# does not declare it: no step below can run inside that tree (header item 4), so
-# provisioning it would materialise a multi-hundred-megabyte checkout that nothing
-# reads. Declare it in the same change that closes item 4, never before.
+# ci.yml's `composed-typecheck` and `backend-tests` DO check out qontinui-web (and
+# `backend-tests` qontinui-schemas), and this list still does not declare them: no
+# step below runs inside those trees (header items 1 and 4), so provisioning them
+# would materialise a multi-hundred-megabyte checkout that nothing reads. Declare
+# them in the same change that closes item 1 or 4, never before.
 #
 # boundary-guard.yml checks out nothing but this repo, and pyproject.toml
 # carries NO `path =` dependency: its own comment records the deliberate design,
@@ -116,9 +122,8 @@ version = 1
 # no step below resolves them; ci.yml's `composed-typecheck` checks their
 # ranges against qontinui-web's lockfile (item 4).
 #
-# Provisioning qontinui-web here would therefore serve no step and diverge from
-# the Actions lane. (Note the arrow runs the other way in practice:
-# qontinui-web's own manifest declares THIS repo as a `[[siblings]]` entry,
+# Provisioning qontinui-web here would therefore serve no step. (Note
+# the arrow runs the other way in practice: qontinui-web's own manifest declares THIS repo as a `[[siblings]]` entry,
 # because its backend gates do install it.)
 
 # NO [limits] TABLE, deliberately.

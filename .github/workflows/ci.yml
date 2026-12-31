@@ -8,16 +8,17 @@ name: CI
 # what "boundary-guard failed" means. This file holds the ordinary code gates.
 #
 # PARITY: every job below is mirrored in .qontinui/ci.toml for the
-# runner-as-CI-node lane, WITH ONE DISCLOSED EXCEPTION (`composed-typecheck`).
+# runner-as-CI-node lane, WITH TWO DISCLOSED EXCEPTIONS (`composed-typecheck` and
+# `backend-tests`).
 # When a gate here changes, update that file in the SAME PR. Steps are referenced
 # from there BY NAME, never by line number.
 #
-# EVERY GATE HERE RUNS STANDALONE — WITH ONE EXCEPTION, RECORDED RATHER THAN
+# EVERY GATE HERE RUNS STANDALONE — WITH TWO EXCEPTIONS, RECORDED RATHER THAN
 # QUIETLY BROKEN.
 #
 # The rule was: no sibling checkout, no qontinui-web install, so that every gate
 # is mirrorable on the local-CI lane and the two lanes cannot drift. It held for
-# the Python gates and it still does.
+# the Python lint and type gates and it still does.
 #
 # `composed-typecheck` breaks it deliberately, because the alternative was worse:
 # frontend/ had NO JS/TS GATE OF ANY KIND. (`repo-checks` does check it, but only
@@ -26,10 +27,15 @@ name: CI
 # straight through.) frontend/ is compiled inside qontinui-web — it has no
 # tsconfig, no build step and no bundler here — so the ONLY way to type-check it
 # is to check it there. A tree with no type gate is a live silent-failure
-# surface; one un-mirrorable job is a disclosed lane gap, and .qontinui/ci.toml
+# surface; an un-mirrored job is a disclosed lane gap, and .qontinui/ci.toml
 # has a "STILL NOT GATED, AND WHY" section built to hold exactly that.
 # Engineering priority over lane parity, per served policy `planning-and-scope`
 # `priority-forks`.
+#
+# `backend-tests` breaks it for the same reason: backend/ imports qontinui-web's
+# `app.*`, so its tests run only where that backend is installed. Stubbing `app`
+# would test the stub, and tests kept in qontinui-web would first run when its
+# cloud-control pin moves, after a bad change had landed here.
 #
 # The original justification for the rule cited a runner limitation that no
 # longer exists — the local-CI lane CAN provision siblings (qontinui-web's own
@@ -93,9 +99,73 @@ jobs:
         # job fast and the local-lane mirror exact.
         run: mypy backend/qontinui_cloud_control scripts
 
+  backend-tests:
+    # backend/ tests, inside qontinui-web's backend environment. See the header
+    # for why this job needs sibling checkouts.
+    #
+    # Three siblings, none containing another: qontinui-web's backend declares
+    # `../../qontinui-schemas` as a path dependency. Both siblings come at their
+    # default branch with no pin: a pin would let this gate go stale silently,
+    # and drift against the host's main is something it should report. Both are
+    # public, so the checkouts need no credentials.
+    name: Backend tests (inside qontinui-web)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - name: Checkout qontinui-cloud-control (this PR)
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          path: cloud-control
+          persist-credentials: false
+
+      - name: Checkout qontinui-web
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          repository: qontinui/qontinui-web
+          path: qontinui-web
+          persist-credentials: false
+
+      - name: Checkout qontinui-schemas
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          repository: qontinui/qontinui-schemas
+          path: qontinui-schemas
+          persist-credentials: false
+
+      - name: Set up Python
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with:
+          python-version: "3.12"
+
+      # The same installer qontinui-web's backend-ci.yml runs.
+      - name: Install Poetry
+        working-directory: ${{ runner.temp }}
+        run: |
+          export POETRY_HOME="$RUNNER_TEMP/poetry"
+          set -o pipefail
+          curl -fsSL https://install.python-poetry.org | python3 -P -
+          echo "$POETRY_HOME/bin" >> "$GITHUB_PATH"
+
+      - name: Install qontinui-web backend dependencies
+        working-directory: qontinui-web/backend
+        run: poetry install --no-interaction --no-root
+
+      - name: Install cloud-control from this PR
+        working-directory: qontinui-web/backend
+        run: poetry run pip install -e ../../cloud-control
+
+      # `python -m pytest`, not `pytest`: `-m` puts the working directory on
+      # sys.path, which is what makes `app` importable after `--no-root`.
+      # pytest exits 5 when it collects no test, so an emptied test tree fails
+      # this step.
+      - name: Run backend tests
+        working-directory: qontinui-web/backend
+        run: poetry run python -m pytest ../../cloud-control/backend/tests -v
+
   composed-typecheck:
     # THE ONLY GATE THIS REPO HAS FOR frontend/. See the header for why it is
-    # allowed to need a sibling checkout when nothing else here does.
+    # allowed to need a sibling checkout.
     #
     # frontend/ is not a standalone tree: every module in it resolves through
     # qontinui-web's `@/*` alias, and qontinui-web reaches back through its own

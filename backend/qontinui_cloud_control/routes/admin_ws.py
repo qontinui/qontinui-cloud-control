@@ -8,49 +8,43 @@ from app.api.deps import get_current_user_from_ws
 from app.db.session import AsyncSessionLocal
 from app.models.user import User
 from app.services.health_service import health_service
-from fastapi import APIRouter, WebSocket, WebSocketDisconnect, status
-from fastapi.exceptions import HTTPException
+from app.websockets.auth_failure import classify_ws_auth_failure
+from app.websockets.safe_send import reject
+from fastapi import APIRouter, WebSocket, WebSocketDisconnect
 
 router = APIRouter()
 logger = structlog.get_logger(__name__)
 
 
-async def require_admin_ws(
-    websocket: WebSocket,
-    token: str,
-) -> User:
-    """
-    WebSocket dependency to verify admin access.
+async def require_admin_ws(websocket: WebSocket, token: str) -> User | None:
+    """Return the admin ``token`` signs in, or close ``websocket`` and return None.
 
-    Args:
-        websocket: WebSocket connection
-        token: JWT token from query parameters
-
-    Returns:
-        User object if authenticated and is admin
-
-    Raises:
-        WebSocketException if not authenticated or not admin
+    A refused token and a user who is not an admin close 1008; a token that
+    could not be checked closes 1013 by qontinui-web's shared rule. The socket
+    is closed exactly once, so a caller that gets None just returns.
     """
     try:
-        # Get user from token
         user = await get_current_user_from_ws(token)
-
-        if not user.is_superuser:
-            await websocket.close(
-                code=status.WS_1008_POLICY_VIOLATION, reason="Admin access required"
-            )
-            raise HTTPException(
-                status_code=status.HTTP_403_FORBIDDEN, detail="Admin access required"
-            )
-
-        return user
     except Exception as e:
+        if failure := classify_ws_auth_failure(e):
+            logger.error("ws_admin_auth_failed", **failure.log_fields)
+            await reject(
+                websocket,
+                failure.message,
+                failure.code,
+                reason=failure.reason,
+            )
+            return None
         logger.error("ws_admin_auth_failed", error=str(e))
-        await websocket.close(
-            code=status.WS_1008_POLICY_VIOLATION, reason="Authentication failed"
-        )
-        raise
+        await reject(websocket, "Authentication failed")
+        return None
+
+    if not user.is_superuser:
+        logger.error("ws_admin_auth_failed", error="Admin access required")
+        await reject(websocket, "Admin access required")
+        return None
+
+    return user
 
 
 @router.websocket("/ws/admin/health")
@@ -101,13 +95,11 @@ async def websocket_health_monitor(
         interval=interval,
     )
 
-    try:
-        # Verify admin access (will close connection if not admin)
-        try:
-            user = await require_admin_ws(websocket, token)
-        except Exception:
-            return  # Connection already closed by require_admin_ws
+    user = await require_admin_ws(websocket, token)
+    if user is None:
+        return
 
+    try:
         logger.info(
             "ws_health_monitor_authenticated",
             user_id=str(user.id),
@@ -245,13 +237,11 @@ async def websocket_specific_metrics(
         interval=interval,
     )
 
-    try:
-        # Verify admin access
-        try:
-            user = await require_admin_ws(websocket, token)
-        except Exception:
-            return
+    user = await require_admin_ws(websocket, token)
+    if user is None:
+        return
 
+    try:
         logger.info(
             "ws_metrics_monitor_authenticated",
             user_id=str(user.id),
