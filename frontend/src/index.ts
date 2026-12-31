@@ -45,7 +45,6 @@ import { OrganizationProvider } from "./contexts/organization-context";
 import { OrganizationSwitcher } from "./components/collaboration/OrganizationSwitcher";
 import { CreateOrganizationDialog } from "./components/collaboration/CreateOrganizationDialog";
 import { TeamMemberList } from "./components/collaboration/TeamMemberList";
-import { InviteMemberDialog } from "./components/collaboration/InviteMemberDialog";
 import { BetaBanner } from "./components/beta-banner";
 import { SubscriptionBadge } from "./components/subscription-badge";
 import { BillingService } from "./services/billing-service";
@@ -92,7 +91,6 @@ registerCloudExtensions({
     organizationSwitcher: OrganizationSwitcher as ComponentType<unknown>,
     createOrganizationDialog: CreateOrganizationDialog as ComponentType<unknown>,
     teamMemberList: TeamMemberList as ComponentType<unknown>,
-    inviteMemberDialog: InviteMemberDialog as ComponentType<unknown>,
     betaBanner: BetaBanner as ComponentType<unknown>,
     subscriptionBadge: SubscriptionBadge as ComponentType<unknown>,
   },
