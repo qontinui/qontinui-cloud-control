@@ -46,11 +46,13 @@ const SENT = `Invitation sent to ${EMAIL}`;
 /** An answer the test gives when it chooses. */
 function pendingAnswer() {
   let resolve!: (answer: { email_sent: boolean }) => void;
-  const promise = new Promise((res) => {
+  let reject!: (err: Error) => void;
+  const promise = new Promise((res, rej) => {
     resolve = res;
+    reject = rej;
   });
   inviteMember.mockReturnValueOnce(promise);
-  return { resolve };
+  return { resolve, reject };
 }
 
 function openPage() {
@@ -182,5 +184,40 @@ describe("sending an unsent invitation again", () => {
     });
     logged.mockRestore();
     await screen.findByRole("button", { name: "Send again" });
+  });
+
+  it("offers the newest role when two overlapping invites failed", async () => {
+    const page = openPage();
+    inviteMember.mockResolvedValueOnce({ email_sent: false });
+    await act(() => page.current.handleInvite(EMAIL, "admin"));
+    const second = pendingAnswer();
+    const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+    let later!: Promise<unknown>;
+    act(() => {
+      later = page.current
+        .handleInvite(EMAIL, "member")
+        .catch((err: unknown) => err);
+    });
+    inviteMember.mockRejectedValueOnce(new Error("offline"));
+    let newest!: Promise<unknown>;
+    act(() => {
+      newest = page.current
+        .handleInvite(EMAIL, "viewer")
+        .catch((err: unknown) => err);
+    });
+    await act(async () => {
+      second.reject(new Error("offline"));
+      await later;
+      await newest;
+    });
+    logged.mockRestore();
+    inviteMember.mockResolvedValueOnce({ email_sent: true });
+    await screen.findByText(`Failed to send the invitation to ${EMAIL}`);
+    await userEvent.click(
+      await screen.findByRole("button", { name: "Send again" })
+    );
+    await waitFor(() =>
+      expect(rolesSent()).toEqual(["admin", "member", "viewer", "viewer"])
+    );
   });
 });

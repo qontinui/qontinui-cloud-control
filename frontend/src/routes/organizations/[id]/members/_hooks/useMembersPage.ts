@@ -15,7 +15,7 @@ import type {
 interface Invite {
   /** The id of its notice: its own, because a closing notice drops updates. */
   id: string;
-  /** Saved without its email, or its last request failed. */
+  /** Saved without its email, or failed after an unsent request. */
   unsent: boolean;
   /** Settles with its last request. */
   done: Promise<void>;
@@ -104,9 +104,9 @@ export function useMembersPage() {
       // role chosen last.
       const enqueue = () => (invite.done = invite.done.then(send, send));
       const offerRetry = (err: unknown) => {
+        invite.unsent = true;
         if (!isLatest()) return;
         console.error("Failed to send the invitation again:", err);
-        invite.unsent = true;
         toast.error(`Failed to send the invitation to ${email}`, {
           ...retry,
           description: err instanceof Error ? err.message : undefined,
