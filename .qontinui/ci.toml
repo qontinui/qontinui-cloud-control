@@ -57,9 +57,10 @@
 #    why only one of the two lanes can carry it.
 #
 # 4. ci.yml's `composed-typecheck` job — A CWD THIS LANE CANNOT EXPRESS.
-#    Its steps run `npm ci`, `npm run cloud:install`, `npm run type-check` and
-#    `npm test` inside a SIBLING checkout of qontinui-web, because that is the
-#    only place these sources resolve.
+#    Its steps run `npm ci`, `npm run cloud:install`, `npm run type-check`,
+#    `npm test` and this repo's own frontend tests (`npx vitest run`) inside a
+#    SIBLING checkout of qontinui-web, because that is the only place these
+#    sources resolve.
 #
 #    Its step "Host peer ranges admit qontinui-web's locked versions" is not
 #    mirrored either, for a narrower reason: it runs from this repo's root

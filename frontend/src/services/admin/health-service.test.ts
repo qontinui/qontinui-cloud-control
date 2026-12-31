@@ -1,9 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { healthService } from "./health-service";
 
-// NOTE: qontinui-web's vitest `include` does not collect files under the
-// cloud-control overlay today, so this runs only where that include (or a
-// cloud-control vitest config) is extended to cover it.
+// Runs inside qontinui-web, through `scripts/vitest.cloud-control.config.mts`.
 
 afterEach(() => {
   vi.unstubAllGlobals();

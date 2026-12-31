@@ -101,7 +101,7 @@ poetry run python -m pytest ../../qontinui-cloud-control/backend/tests
 
 Use `python -m pytest`, not `pytest`: that is what makes `app` importable.
 
-The frontend is type-checked inside qontinui-web. Start from this repo's root
+The frontend is type-checked and tested inside qontinui-web. Start from this repo's root
 again:
 
 ```
@@ -111,7 +111,13 @@ cd ../qontinui-web/frontend
 npm ci
 npm run cloud:install
 npm run type-check
+cp ../../qontinui-cloud-control/scripts/vitest.cloud-control.config.mts .
+npx vitest run --config vitest.cloud-control.config.mts
+rm vitest.cloud-control.config.mts
 ```
+
+The last three lines run this repo's own `*.test.ts` files. qontinui-web's
+`npm test` does not collect them.
 
 CI also runs qontinui-web's `npm test` there, which needs the pinned inputs that
 the `composed-typecheck` job sets up.

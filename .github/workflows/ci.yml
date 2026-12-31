@@ -179,7 +179,8 @@ jobs:
     # merged green and reddened the next unrelated qontinui-web frontend PR,
     # whose author did not cause it. That blame inversion is what this fixes.
     #
-    # TWO CHECKS, NOT ONE — and the second is not redundant:
+    # THREE CHECKS. The second is not redundant with the first, and the third
+    # (this repo's own `*.test.ts` files, last step) is in neither:
     #
     #   * `npm run type-check` runs tsc over the composed graph under
     #     qontinui-web's `strict` settings, via its tsconfig.typecheck.json
@@ -394,3 +395,14 @@ jobs:
         env:
           QONTINUI_COMPOSED_BUILD: "1"
         run: npm test
+
+      # `npm test` above collects qontinui-web's own tree only: its config names
+      # `src/` and excludes `node_modules`, where the overlay links this repo.
+      # So the `*.test.ts` files in this repo's frontend/ need their own run.
+      # vitest exits 1 when it collects no test file, so an emptied tree or a
+      # broken overlay link fails this step.
+      - name: Run this repo's frontend tests (composed)
+        working-directory: qontinui-web/frontend
+        run: |
+          cp ../../cloud-control/scripts/vitest.cloud-control.config.mts .
+          npx vitest run --config vitest.cloud-control.config.mts

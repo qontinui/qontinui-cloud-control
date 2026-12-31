@@ -24,7 +24,7 @@ cloud-control is the open cloud extension to [`qontinui-web`](https://github.com
 ## Submitting a change
 
 1. Fork the repository and create a feature branch.
-2. Make your change. Add tests where appropriate (`pytest` under `backend/tests/` on the backend; this repository's frontend is tested from inside qontinui-web).
+2. Make your change. Add tests where appropriate (`pytest` under `backend/tests/` on the backend; `vitest` in `frontend/src/` for the frontend, run from inside qontinui-web as the `README` shows).
 3. Run the local checks (lint, format, tests) — the `README` documents the exact commands.
 4. Open a pull request against `main`. Describe the *why* in the PR body, not the *what*.
 5. Ensure every commit carries a `Signed-off-by` trailer (`git commit -s`).
