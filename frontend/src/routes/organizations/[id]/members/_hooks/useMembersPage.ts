@@ -12,6 +12,20 @@ import type {
   MemberRole,
 } from "@/types/collaboration";
 
+interface Invite {
+  /** The id of its notice: its own, because a closing notice drops updates. */
+  id: string;
+  hasNotice: boolean;
+  /** Settles with its last request. */
+  done: Promise<void>;
+}
+/**
+ * The invite sent last to each address. Kept outside the hook because an
+ * unsent invite's notice outlives the page.
+ */
+const latestInvites = new Map<string, Invite>();
+let inviteCount = 0;
+
 export function useMembersPage() {
   const params = useParams();
   const orgId = params?.id as string;
@@ -56,25 +70,51 @@ export function useMembersPage() {
   const handleInvite = useCallback(
     async (email: string, role: MemberRole) => {
       if (!email || !orgId) return;
-      // One toast for each address, so that a later invite replaces the notice
-      // of an earlier one, whose "Send again" would restore the earlier role.
-      const id = `invite:${orgId}:${email.trim().toLowerCase()}`;
+      const address = `${orgId}:${email.trim().toLowerCase()}`;
+      const previous = latestInvites.get(address);
+      const invite: Invite = {
+        id: `invite:${++inviteCount}`,
+        hasNotice: false,
+        done: previous?.done ?? Promise.resolve(),
+      };
+      // The earlier invite ends here, not when this one is saved: the server
+      // can save a role and its answer still be lost, and "Send again" would
+      // then restore the earlier role.
+      latestInvites.set(address, invite);
+      if (previous?.hasNotice) toast.dismiss(previous.id);
+      const isLatest = () => latestInvites.get(address) === invite;
+
       const send = async () => {
         const invitation = await inviteMember(orgId, email, role);
+        if (!isLatest()) return;
         if (invitation.email_sent) {
-          toast.dismiss(id);
+          if (invite.hasNotice) toast.dismiss(invite.id);
+          invite.hasNotice = false;
           toast.success(`Invitation sent to ${email}`);
           return;
         }
+        invite.hasNotice = true;
         toast.warning("Invitation saved, but the email was not sent", {
           ...retry,
           description: email,
         });
       };
+      // One request at a time for each address, so that the server saves the
+      // role chosen last.
+      const enqueue = () => (invite.done = invite.done.then(send, send));
+      const offerRetry = (err: unknown) => {
+        if (!isLatest()) return;
+        console.error("Failed to send the invitation again:", err);
+        invite.hasNotice = true;
+        toast.error(`Failed to send the invitation to ${email}`, {
+          ...retry,
+          description: err instanceof Error ? err.message : undefined,
+        });
+      };
       // The page lists no invitations, so the toast is the only record of
       // the unsent one: it stays until it is used or closed.
       const retry = {
-        id,
+        id: invite.id,
         duration: Infinity,
         closeButton: true,
         action: {
@@ -82,25 +122,31 @@ export function useMembersPage() {
           // Inviting the same address again renews the invitation and
           // sends its email again.
           onClick: (event: MouseEvent) => {
+            // A later invite has replaced this one, and its notice is closing.
+            if (!isLatest()) return;
             // Keep the toast open, to show the progress and then the result.
             event.preventDefault();
             toast.loading("Sending the invitation again", {
-              id,
+              id: invite.id,
               description: email,
               duration: Infinity,
-              action: undefined,
+              // The button stays, so that keyboard focus stays on it.
+              action: {
+                label: "Sending…",
+                onClick: (pending: MouseEvent) => pending.preventDefault(),
+              },
             });
-            send().catch((err: unknown) => {
-              console.error("Failed to send the invitation again:", err);
-              toast.error(`Failed to send the invitation to ${email}`, {
-                ...retry,
-                description: err instanceof Error ? err.message : undefined,
-              });
-            });
+            enqueue().catch(offerRetry);
           },
         },
       };
-      await send();
+      try {
+        await enqueue();
+      } catch (err) {
+        // The notice this invite replaced was the only record of an unsent one.
+        if (previous?.hasNotice) offerRetry(err);
+        throw err;
+      }
     },
     [orgId, inviteMember]
   );
