@@ -70,6 +70,52 @@ swallowed by `.catch(() => {})`) — is in
 Note that npm is the only supported package manager here: qontinui-web's
 `preinstall` runs `npx only-allow npm`.
 
+## Tests and checks
+
+CI is [`.github/workflows/ci.yml`](.github/workflows/ci.yml) and
+[`boundary-guard.yml`](.github/workflows/boundary-guard.yml). To run the same
+checks locally, from this repo's root:
+
+```
+pip install "ruff~=0.6" "mypy~=1.11"
+ruff check backend/ scripts/
+ruff format --check backend/ scripts/
+mypy backend/qontinui_cloud_control scripts
+
+python3 scripts/check_no_coord_import.py
+python3 scripts/check_frontend_imports.py
+python3 scripts/check_retired_session_symbols.py
+python3 -m unittest discover -s scripts -p 'test_*.py'
+```
+
+The backend tests import qontinui-web's `app.*`, so they run inside its backend
+environment. That needs Poetry, and `qontinui-schemas` checked out beside the
+two repos:
+
+```
+cd ../qontinui-web/backend
+poetry install --no-root
+poetry run pip install -e ../../qontinui-cloud-control
+poetry run python -m pytest ../../qontinui-cloud-control/backend/tests
+```
+
+Use `python -m pytest`, not `pytest`: that is what makes `app` importable.
+
+The frontend is type-checked inside qontinui-web. Start from this repo's root
+again:
+
+```
+python3 scripts/check_host_peer_ranges.py --package-json package.json \
+  --host-lock ../qontinui-web/frontend/package-lock.json
+cd ../qontinui-web/frontend
+npm ci
+npm run cloud:install
+npm run type-check
+```
+
+CI also runs qontinui-web's `npm test` there, which needs the pinned inputs that
+the `composed-typecheck` job sets up.
+
 ## License
 
 Licensed under the **GNU Affero General Public License v3.0 or later** (`AGPL-3.0-or-later`). See [`LICENSE`](LICENSE) for the full text. Outside pull requests are not accepted at present; if outside contributions open, they are accepted under the Developer Certificate of Origin — see [`CONTRIBUTING.md`](CONTRIBUTING.md).
