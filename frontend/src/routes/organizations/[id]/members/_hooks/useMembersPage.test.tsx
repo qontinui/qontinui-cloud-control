@@ -158,4 +158,29 @@ describe("sending an unsent invitation again", () => {
     await screen.findByText(SENT);
     expect(rolesSent()).toEqual(["admin", "member", "member"]);
   });
+
+  it("keeps an unsent invite on record when the page was reopened", async () => {
+    const page = openPage();
+    const reopened = openPage();
+    const first = pendingAnswer();
+    let firstInvite!: Promise<void>;
+    act(() => {
+      firstInvite = page.current.handleInvite(EMAIL, "admin");
+    });
+    inviteMember.mockRejectedValueOnce(new Error("offline"));
+    const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+    let laterInvite!: Promise<unknown>;
+    act(() => {
+      laterInvite = reopened.current
+        .handleInvite(EMAIL, "member")
+        .catch((err: unknown) => err);
+    });
+    await act(async () => {
+      first.resolve({ email_sent: false });
+      await firstInvite;
+      await laterInvite;
+    });
+    logged.mockRestore();
+    await screen.findByRole("button", { name: "Send again" });
+  });
 });

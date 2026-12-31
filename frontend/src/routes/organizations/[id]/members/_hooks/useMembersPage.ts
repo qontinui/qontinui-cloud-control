@@ -15,7 +15,8 @@ import type {
 interface Invite {
   /** The id of its notice: its own, because a closing notice drops updates. */
   id: string;
-  hasNotice: boolean;
+  /** Saved without its email, or its last request failed. */
+  unsent: boolean;
   /** Settles with its last request. */
   done: Promise<void>;
 }
@@ -74,26 +75,26 @@ export function useMembersPage() {
       const previous = latestInvites.get(address);
       const invite: Invite = {
         id: `invite:${++inviteCount}`,
-        hasNotice: false,
+        unsent: false,
         done: previous?.done ?? Promise.resolve(),
       };
       // The earlier invite ends here, not when this one is saved: the server
       // can save a role and its answer still be lost, and "Send again" would
       // then restore the earlier role.
       latestInvites.set(address, invite);
-      if (previous?.hasNotice) toast.dismiss(previous.id);
+      if (previous?.unsent) toast.dismiss(previous.id);
       const isLatest = () => latestInvites.get(address) === invite;
 
       const send = async () => {
         const invitation = await inviteMember(orgId, email, role);
+        const wasUnsent = invite.unsent;
+        invite.unsent = !invitation.email_sent;
         if (!isLatest()) return;
         if (invitation.email_sent) {
-          if (invite.hasNotice) toast.dismiss(invite.id);
-          invite.hasNotice = false;
+          if (wasUnsent) toast.dismiss(invite.id);
           toast.success(`Invitation sent to ${email}`);
           return;
         }
-        invite.hasNotice = true;
         toast.warning("Invitation saved, but the email was not sent", {
           ...retry,
           description: email,
@@ -105,7 +106,7 @@ export function useMembersPage() {
       const offerRetry = (err: unknown) => {
         if (!isLatest()) return;
         console.error("Failed to send the invitation again:", err);
-        invite.hasNotice = true;
+        invite.unsent = true;
         toast.error(`Failed to send the invitation to ${email}`, {
           ...retry,
           description: err instanceof Error ? err.message : undefined,
@@ -144,7 +145,7 @@ export function useMembersPage() {
         await enqueue();
       } catch (err) {
         // The notice this invite replaced was the only record of an unsent one.
-        if (previous?.hasNotice) offerRetry(err);
+        if (previous?.unsent) offerRetry(err);
         throw err;
       }
     },
