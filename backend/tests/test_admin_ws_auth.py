@@ -28,8 +28,8 @@ TEMPORARY_REASON = (
 )
 
 ROUTES = {
-    "health": "/ws/admin/health?token=a-token",
-    "metrics": "/ws/admin/health/metrics?token=a-token&metrics=redis",
+    "health": "/admin/ws/admin/health?token=a-token",
+    "metrics": "/admin/ws/admin/health/metrics?token=a-token&metrics=redis",
 }
 
 
@@ -71,7 +71,7 @@ REFUSALS: dict[str, tuple[dict[str, Any], str, int, str]] = {
 @pytest.fixture
 def client() -> TestClient:
     app = FastAPI()
-    app.include_router(admin_ws.router)
+    app.include_router(admin_ws.router, prefix="/admin")
     return TestClient(app)
 
 
@@ -109,6 +109,23 @@ def test_a_refusal_tells_the_client_why(
             ws.receive_json()
 
     assert (closed.value.code, closed.value.reason) == (code, reason)
+
+
+def test_an_unchecked_token_is_not_called_a_refused_one(
+    monkeypatch: pytest.MonkeyPatch, client: TestClient
+) -> None:
+    """The outage case alone, with the socket's address written out.
+
+    The arming check reads the address from the test itself, not from ROUTES.
+    """
+    _sign_in(monkeypatch, {"side_effect": HTTPException(503, "sign-in is down")})
+
+    with client.websocket_connect("/admin/ws/admin/health?token=a-token") as ws:
+        assert ws.receive_json()["message"] == TEMPORARY
+        with pytest.raises(WebSocketDisconnect) as closed:
+            ws.receive_json()
+
+    assert closed.value.code == 1013
 
 
 @pytest.mark.parametrize("refusal", REFUSALS)
