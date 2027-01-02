@@ -1,28 +1,21 @@
 """
 Organization services package.
 
-Provides business logic for organization management, team membership,
-and statistics.
+Provides business logic for switching organization and listing its projects.
 """
 
 from qontinui_cloud_control.services.organization.membership_service import (
     MembershipService,
     membership_service,
 )
-from qontinui_cloud_control.services.organization.settings_service import (
-    OrganizationSettingsService,
-    organization_settings_service,
-)
-from qontinui_cloud_control.services.organization.statistics_service import (
-    StatisticsService,
-    statistics_service,
+from qontinui_cloud_control.services.organization.projects_service import (
+    OrganizationProjectsService,
+    organization_projects_service,
 )
 
 __all__ = [
     "MembershipService",
     "membership_service",
-    "OrganizationSettingsService",
-    "organization_settings_service",
-    "StatisticsService",
-    "statistics_service",
+    "OrganizationProjectsService",
+    "organization_projects_service",
 ]
