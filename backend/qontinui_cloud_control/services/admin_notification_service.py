@@ -53,7 +53,9 @@ class AdminNotificationService:
             result = await db.execute(select(AdminNotificationSettings).limit(1))
             return result.scalar_one_or_none()
         except Exception as e:
-            logger.error("get_admin_notification_settings_failed", error=str(e))
+            logger.error(
+                "get_admin_notification_settings_failed", error_type=type(e).__name__
+            )
             return None
 
     async def get_or_create_settings(
@@ -99,7 +101,7 @@ class AdminNotificationService:
 
         logger.info(
             "admin_notification_settings_created",
-            email=default_email,
+            settings_id=str(settings_obj.id),
         )
 
         return settings_obj
@@ -207,19 +209,18 @@ class AdminNotificationService:
                 subject=subject,
                 text_body=text_body,
                 html_body=html_body,
+                email_kind="admin_user_signup",
             )
 
             if success:
                 logger.info(
                     "admin_user_signup_notification_sent",
-                    to_email=settings_obj.notification_email,
-                    new_user=username,
+                    user_id=str(user_id),
                 )
             else:
                 logger.error(
                     "admin_user_signup_notification_failed",
-                    to_email=settings_obj.notification_email,
-                    new_user=username,
+                    user_id=str(user_id),
                 )
 
             return success
@@ -227,8 +228,8 @@ class AdminNotificationService:
         except Exception as e:
             logger.error(
                 "admin_user_signup_notification_error",
-                error=str(e),
-                user_email=user_email,
+                error_type=type(e).__name__,
+                user_id=str(user_id),
             )
             return False
 
@@ -306,20 +307,18 @@ class AdminNotificationService:
                 subject=subject,
                 text_body=text_body,
                 html_body=html_body,
+                email_kind="admin_project_created",
             )
 
             if success:
                 logger.info(
                     "admin_project_created_notification_sent",
-                    to_email=settings_obj.notification_email,
-                    project_name=project_name,
-                    owner=owner_username,
+                    project_id=str(project_id),
                 )
             else:
                 logger.error(
                     "admin_project_created_notification_failed",
-                    to_email=settings_obj.notification_email,
-                    project_name=project_name,
+                    project_id=str(project_id),
                 )
 
             return success
@@ -327,8 +326,8 @@ class AdminNotificationService:
         except Exception as e:
             logger.error(
                 "admin_project_created_notification_error",
-                error=str(e),
-                project_name=project_name,
+                error_type=type(e).__name__,
+                project_id=str(project_id),
             )
             return False
 
